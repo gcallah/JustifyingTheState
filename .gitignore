@@ -1,7 +1,7 @@
 *~
 *.swp
 *.docx
-./chap_pdfs
-./tmp
-./extras
+/chap_pdfs/
+/tmp/
+/extras/
 agents.md
