@@ -1,3 +1,6 @@
+GIT_BRANCH = main
+# new files the site build creates (e.g. author photos)
+GIT_ADD = docs images
 include $(INI_HOME)/common.mk
 
 export ABS_DIR = ./abstracts
@@ -28,13 +31,6 @@ archive: $(ARCH_FILE)
 
 $(ARCH_FILE): FORCE
 	$(ARCH_PROG) -r $(ARCH_FILE) $(PUB_DIR)/*
-
-github:
-	# add new files (e.g. author photos) the site build created:
-	git add docs images
-	# - means ignore errors on commit
-	-git commit -a
-	git push origin main
 
 parts: abstracts addresses all_chaps bios keywords permissions toc
 
