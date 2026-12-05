@@ -1,49 +1,46 @@
 #!/usr/bin/env python3
+"""
+Assemble every chapter's keywords into one file for the publisher.
 
-# Read the file order.txt
-# Read all of the files in the keywords directory
-# Assemble all of the keywords into a single file with the format:
-#    chap02_callahan: followed by the keywords from the file
-#    ./keywords/callahan.md
-# The output should go to: ./submission/keywords.txt
+Reads the chapter order from order.txt (one author key per line) and the
+keywords from keywords/<key>.md, and writes lines of the form
+    chap02_vandewall: keyword, keyword, ...
+to submission/keywords.txt.  A chapter with no keywords file is reported
+and skipped rather than aborting the build.
+"""
+import os
+import sys
+from pathlib import Path
 
-# Implement a program according to the above specification.
-
-def read_order_file(order_file_path):
-    with open(order_file_path, 'r') as f:
-        order = [line.strip() for line in f.readlines()]
-    return order
-
-
-def read_keywords_file(keywords_file_path):
-    with open(keywords_file_path, 'r') as f:
-        keywords = [line.strip() for line in f.readlines()]
-    return keywords
+ORDER_FILE = Path(os.environ.get("ORDER_FILE", "order.txt"))
+KWORD_DIR = Path(os.environ.get("KWORD_DIR", "keywords"))
+PUB_DIR = Path(os.environ.get("PUB_DIR", "submission"))
 
 
-def assemble_keywords(order, keywords_dir):
-    assembled_keywords = []
-    for chap_no, name in enumerate(order, start=1):
-        keywords_file_path = f"{keywords_dir}/{name}.md"
-        keywords = read_keywords_file(keywords_file_path)
-        assembled_keywords.append(f"chap{chap_no:02d}_{name}: {' '.join(keywords)}")
-    return assembled_keywords
+def read_order(order_file):
+    with order_file.open(encoding="utf-8") as f:
+        return [line.strip() for line in f if line.strip()]
 
 
-def write_output_file(output_file_path, assembled_keywords):
-    with open(output_file_path, 'w') as f:
-        for line in assembled_keywords:
-            f.write(line + '\n')
+def read_keywords(path):
+    with path.open(encoding="utf-8") as f:
+        return " ".join(line.strip() for line in f if line.strip())
 
 
 def main():
-    order_file_path = './order.txt'
-    keywords_dir = './keywords'
-    output_file_path = './submission/keywords.txt'
-
-    order = read_order_file(order_file_path)
-    assembled_keywords = assemble_keywords(order, keywords_dir)
-    write_output_file(output_file_path, assembled_keywords)
+    PUB_DIR.mkdir(parents=True, exist_ok=True)
+    out_path = PUB_DIR / "keywords.txt"
+    missing = []
+    with out_path.open("w", encoding="utf-8") as out:
+        for chap_no, name in enumerate(read_order(ORDER_FILE), start=1):
+            kw_path = KWORD_DIR / f"{name}.md"
+            if not kw_path.exists():
+                missing.append(name)
+                continue
+            out.write(f"chap{chap_no:02d}_{name}: {read_keywords(kw_path)}\n")
+    print(f"Wrote {out_path}")
+    for name in missing:
+        print(f"WARNING: no keywords file for {name}", file=sys.stderr)
 
 
 if __name__ == "__main__":
