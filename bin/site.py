@@ -132,6 +132,20 @@ def slug_for(name: str) -> str:
     return name.split()[-1].lower()
 
 
+def split_affils(byline: str) -> tuple:
+    """Split a byline with per-author affiliations, e.g.
+    "[A](bios/a.md), Univ A, and [B](bios/b.md), Univ B", into the plain
+    byline "[A](bios/a.md) and [B](bios/b.md)" and the list of affiliations.
+    A byline with at most one affiliation, at the end, is shared by all the
+    authors and gives ("whole byline", [])."""
+    parts = re.split(r",?\s+and\s+(?=\[)", byline.strip())
+    split = [p.partition(", ") for p in parts]
+    if sum(1 for _, _, a in split if a) < 2:
+        return byline, []
+    return (" and ".join(n.rstrip(",") for n, _, _ in split),
+            [a.rstrip(",").strip() for _, _, a in split])
+
+
 def split_authors(byline: str) -> list:
     """[(name, slug)] from a byline, using bios/<slug>.md links if present."""
     authors = []
@@ -164,14 +178,18 @@ def parse_toc():
              if l.strip()}
     entries = []
     for num, (slug, parts) in enumerate(zip(order, raw), start=1):
+        affils = []
         if len(parts) == 1:          # "Introduction, Gene Callahan and ..."
             title, byline = parts[0].split(", ", 1)
             affil = ""
         else:
             title = parts[0].rstrip(",")
             # the byline may run over several lines ("[Name](...),\nAffil")
-            byline, _, affil = " ".join(parts[1:]).partition(", ")
-            byline = byline.rstrip(",")
+            byline, affils = split_affils(" ".join(parts[1:]))
+            affil = ""
+            if not affils:
+                byline, _, affil = byline.partition(", ")
+                byline = byline.rstrip(",")
         title = LINK.sub(r"\1", title)
         authors = split_authors(byline)
         for name, s in authors:
@@ -182,7 +200,8 @@ def parse_toc():
             raise SystemExit(f"order.txt {slug!r} doesn't match toc.md "
                              f"entry {num}: {byline}")
         entries.append(dict(num=num, slug=slug, title=title, authors=authors,
-                            affil=affil.strip(), abstract=has_abstract(slug)))
+                            affil=affil.strip(), affils=affils,
+                            abstract=has_abstract(slug)))
     return entries
 
 
@@ -214,9 +233,13 @@ def page(title: str, body: str, root: str, kind: str, credit: str) -> str:
 """
 
 
-def author_links(authors, root: str) -> str:
-    return " and ".join(f'<a href="{root}bios/{s}.html">{html.escape(n)}</a>'
-                        for n, s in authors)
+def author_links(authors, root: str, affils=()) -> str:
+    """Linked author names, each followed by its own affiliation if any."""
+    affils = list(affils) or [""] * len(authors)
+    return " and ".join(
+        f'<a href="{root}bios/{s}.html">{html.escape(n)}</a>'
+        + (f'<span class="affil">{html.escape(a)}</span>' if a else "")
+        for (n, s), a in zip(authors, affils))
 
 
 def build_index(entries) -> str:
@@ -230,7 +253,7 @@ def build_index(entries) -> str:
         items.append(f"""<li>
 <span class="num">{e["num"]}</span>
 <div><span class="title">{title}</span>
-<span class="byline">{author_links(e["authors"], "")}{affil}</span></div>
+<span class="byline">{author_links(e["authors"], "", e["affils"])}{affil}</span></div>
 </li>""")
     editors = "\n".join(f"""<a class="editor" href="bios/{ed["slug"]}.html">
 <img src="images/{ed["slug"]}.jpg" alt="{ed["name"]}">
@@ -280,7 +303,7 @@ def build_abstract(e, prev, nxt) -> str:
 <main class="paper">
 <p class="kicker">Chapter {e["num"]} &middot; Abstract</p>
 <h1>{inline(e["title"])}</h1>
-<p class="byline">{author_links(e["authors"], "../")}{affil}</p>
+<p class="byline">{author_links(e["authors"], "../", e["affils"])}{affil}</p>
 <div class="text">
 {md_to_html(abstract_body(e["slug"]))}
 </div>
@@ -349,9 +372,10 @@ def main():
 
     people = {}         # slug -> (name, affiliation, [entries])
     for e in entries:
-        for name, slug in e["authors"]:
+        own = e["affils"] or [e["affil"]] * len(e["authors"])
+        for (name, slug), aff in zip(e["authors"], own):
             n, a, chs = people.get(slug, (name, "", []))
-            people[slug] = (n, a or e["affil"], chs + [e])
+            people[slug] = (n, a or aff, chs + [e])
     for slug, (name, affil, chs) in people.items():
         (OUT / "bios" / f"{slug}.html").write_text(
             build_bio(slug, name, affil, chs))
