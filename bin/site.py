@@ -1,115 +1,68 @@
 #!/usr/bin/env python3
 """
-Build the GitHub Pages site for the book into docs/.
+Build the GitHub Pages site for an edited book into docs/.
+
+Shared by the book repos (JustifyingTheState, QuestioningTheState): run it
+from the top of a book repo, e.g. via `make site`.  It works on the current
+directory, never on the directory this script lives in.
 
 Only the table of contents (toc.md), the abstracts (abstracts/*.md),
-the bios (bios/*.md) and the author photos (images/<name>.jpg, optional)
+the bios (bios/*.md) and the author photos (images/<slug>.jpg, optional)
 are published; nothing else in the repo is copied.
 Chapter order comes from order.txt, which must match the entries in toc.md.
 
-Usage: bin/site.py          (then commit docs/ and push)
-Needs pandoc on the PATH.
+Everything particular to one book lives in that book's site/ directory:
+    site/site.toml   title, editors, front-page copy, image credits, banners
+    site/style.css   the book's theme
+    site/images/     hero and banner art (banners in site/images/abstracts/)
+
+toc.md entries may be plain text ("Title,\\nAuthor Name, Affiliation") or
+use markdown links ("[Title](abstracts/x.md),\\n[Author](bios/slug.md), ...");
+an author's slug comes from the bios/ link when there is one, otherwise from
+the last word of their name.
+
+Usage: site.py             (then commit docs/ and push)
+Env:   SITE_OUT=dir        build somewhere other than ./docs (for testing)
+Needs pandoc on the PATH and Python 3.11+.
 """
 
 import html
+import os
 import re
 import shutil
 import subprocess
+import sys
+import tomllib
 from pathlib import Path
 
-TOP = Path(__file__).resolve().parent.parent
-OUT = TOP / "docs"
+TOP = Path.cwd()
+OUT = Path(os.environ.get("SITE_OUT", TOP / "docs")).resolve()
 ASSETS = TOP / "site"
 PHOTOS = TOP / "images"         # author photos, named like the bios
-
-SITE_TITLE = "Justifying the State"
-EDITORS = ["callahan", "komolafe"]
-
-CREDITS = {
-    "leviathan.jpg": 'Abraham Bosse, frontispiece to Hobbes\'s <em>Leviathan</em>, '
-                     '1651. <a href="https://commons.wikimedia.org/wiki/'
-                     'File:Leviathan_frontispiece_cropped_British_Library.jpg">'
-                     'British Library, public domain, via Wikimedia Commons</a>.',
-    "good-government.jpg": 'Ambrogio Lorenzetti, <em>Allegory of Good Government</em>, '
-                           '1338&ndash;39, Palazzo Pubblico, Siena. '
-                           '<a href="https://commons.wikimedia.org/wiki/'
-                           'File:Ambrogio_Lorenzetti_-_Allegory_of_Good_Government_-'
-                           '_Google_Art_Project.jpg">Public domain, via Wikimedia '
-                           'Commons</a>.',
-    "good-city.jpg": 'Ambrogio Lorenzetti, <em>Effects of Good Government in the '
-                     'City</em>, 1338&ndash;39, Palazzo Pubblico, Siena. '
-                     '<a href="https://commons.wikimedia.org/wiki/'
-                     'File:Ambrogio_Lorenzetti_-_Effects_of_Good_Government_in_the_city_-'
-                     '_Google_Art_Project.jpg">Public domain, via Wikimedia Commons</a>.',
-}
+CONFIG = ASSETS / "site.toml"
 
 COMMONS = "https://commons.wikimedia.org/wiki/File:"
+LINK = re.compile(r"\[([^\]]*)\]\(([^)]*)\)")
 
-# Banner art for each abstract page: slug -> (vertical focal point of the
-# crop, credit).  Images live in site/images/abstracts/<slug>.jpg; a slug
-# missing here falls back to good-government.jpg.
-BANNERS = {
-    "intro": ("40%", 'Jacques-Louis David, <em>The Death of Socrates</em>, 1787, '
-              'Metropolitan Museum of Art, New York.',
-              "Jacques-Louis_David_-_The_Death_of_Socrates_-_Google_Art_Project.jpg"),
-    "callahan": ("35%", 'Ford Madox Brown, <em>Work</em>, 1863, Birmingham '
-                 'Museum and Art Gallery.',
-                 "Ford_Madox_Brown_-_Work_-_Google_Art_Project.jpg"),
-    "pupo": ("35%", 'Vittore Carpaccio, <em>The Vision of St Augustine</em>, '
-             '1502, Scuola di San Giorgio degli Schiavoni, Venice.',
-             "Vittore_Carpaccio_026.jpg"),
-    "karakasis": ("75%", 'Peter Paul Rubens and Frans Snyders, <em>Prometheus '
-                  'Bound</em>, c. 1610&ndash;18, Philadelphia Museum of Art.',
-                  "Peter_Paul_Rubens,_Flemish_(active_Italy,_Antwerp,_and_"
-                  "England)_-_Prometheus_Bound_-_Google_Art_Project.jpg"),
-    "green": ("50%", 'Leo von Klenze, <em>The Acropolis at Athens</em>, 1846, '
-              'Neue Pinakothek, Munich.',
-              "Akropolis_by_Leo_von_Klenze.jpg"),
-    "coats": ("42%", 'Diego Vel&aacute;zquez, <em>The Surrender of Breda</em>, '
-              'c. 1635, Museo del Prado, Madrid.',
-              "Velazquez-The_Surrender_of_Breda.jpg"),
-    "craig": ("55%", 'Gerard ter Borch, <em>The Ratification of the Treaty of '
-              'M&uuml;nster</em>, 1648, National Gallery, London.',
-              "Westfaelischer_Friede_in_Muenster_(Gerard_Terborch_1648).jpg"),
-    "ferrell": ("42%", 'Gustave Dor&eacute;, <em>The Empyrean</em>, illustration '
-                'to Dante&rsquo;s <em>Paradiso</em>, Canto 31, 1868.',
-                "Paradiso_Canto_31_(no_caption).jpg"),
-    "komolafe": ("50%", 'George Caleb Bingham, <em>The County Election</em>, '
-                 '1851&ndash;52, Saint Louis Art Museum.',
-                 "George_Caleb_Bingham_-_The_County_Election_-_44-2001_-_"
-                 "Saint_Louis_Art_Museum.jpg"),
-    "chimphambano": ("55%", 'Anicet-Charles-Gabriel Lemonnier, <em>In the Salon '
-                     'of Madame Geoffrin in 1755</em>, 1812, '
-                     'Ch&acirc;teau de Malmaison.',
-                     "Anicet-Charles-Gabriel_Lemonnier_-_In_the_Salon_of_"
-                     "Madame_Geoffrin_in_1755_-_WGA12652.jpg"),
-    "dharamsi": ("45%", 'Luke Fildes, <em>The Doctor</em>, 1891, Tate, London.',
-                 "The_Doctor_Luke_Fildes_crop.jpg"),
-    "vallier": ("50%", 'Pieter Bruegel the Elder, <em>Netherlandish '
-                'Proverbs</em>, 1559, Gem&auml;ldegalerie, Berlin.',
-                "Pieter_Brueghel_the_Elder_-_The_Dutch_Proverbs_-_"
-                "Google_Art_Project.jpg"),
-    "carroll": ("35%", 'Jean Leon Gerome Ferris, <em>The Mayflower Compact, '
-                '1620</em>, private collection; reproduction from the '
-                'Library of Congress.',
-                "The_Mayflower_Compact_1620_cph.3g07155.jpg"),
-    "okwenna": ("46%", 'Rembrandt van Rijn, <em>The Night Watch</em>, 1642, '
-                'Rijksmuseum, Amsterdam.',
-                "The_Nightwatch_by_Rembrandt_-_Rijksmuseum.jpg"),
-    "moschella": ("42%", 'Benozzo Gozzoli, <em>The Triumph of St Thomas '
-                  'Aquinas</em> (detail), c. 1470&ndash;75, Mus&eacute;e du '
-                  'Louvre, Paris.',
-                  "Benozzo_Gozzoli_005.jpg"),
-    "klein": ("60%", 'Alexander Nasmyth, <em>Princes Street with the '
-              'Commencement of the Building of the Royal Institution</em>, '
-              '1825, National Galleries of Scotland, Edinburgh.',
-              "Alexander_Nasmyth_-_Princes_Street_with_the_Commencement_of_"
-              "the_Building_of_the_Royal_Institution_-_Google_Art_Project.jpg"),
-}
 
-FONTS = ("https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700"
-         "&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500"
-         "&family=EB+Garamond:ital,wght@0,400;0,500;1,400&display=swap")
+def check_top():
+    """Refuse to run anywhere but the top of a book repo."""
+    needed = [TOP / "toc.md", TOP / "order.txt", CONFIG, ASSETS / "style.css"]
+    missing = [str(p.relative_to(TOP)) for p in needed if not p.exists()]
+    if missing:
+        sys.exit(f"site.py: run from the top of a book repo; {TOP} has no "
+                 f"{', '.join(missing)}")
+
+
+def load_config() -> dict:
+    with CONFIG.open("rb") as f:
+        cfg = tomllib.load(f)
+    cfg.setdefault("intro_abstract", True)
+    cfg.setdefault("banners", {})
+    return cfg
+
+
+C = {}          # the book's site.toml, loaded in main()
 
 
 def md_to_html(text: str) -> str:
@@ -140,6 +93,12 @@ def abstract_path(slug: str) -> Path:
         else TOP / "abstracts" / f"{slug}.md"
 
 
+def has_abstract(slug: str) -> bool:
+    if slug == "intro" and not C["intro_abstract"]:
+        return False
+    return abstract_path(slug).exists()
+
+
 def abstract_body(slug: str) -> str:
     """The abstract without its header: paragraph 1 is the title and
     paragraph 2 the author block (which may hold an email address).
@@ -149,20 +108,42 @@ def abstract_body(slug: str) -> str:
                                   .read_text(encoding="utf-8"))[skip:])
 
 
+def credit_html(c: dict) -> str:
+    """A credit from site.toml: text plus either a Commons file name
+    (public domain) or a ready-made link."""
+    if "commons" in c:
+        return (f'{c["credit"]} <a href="{COMMONS}{c["commons"]}">Public '
+                f'domain, via Wikimedia Commons</a>.')
+    return c["credit"]
+
+
 def banner(slug: str) -> tuple:
     """The banner div for an abstract page and its footer credit."""
-    if slug not in BANNERS:
-        return '<div class="banner"></div>', CREDITS["good-government.jpg"]
-    focus, credit, commons = BANNERS[slug]
+    b = C["banners"].get(slug)
+    if b is None:
+        return '<div class="banner"></div>', credit_html(C["abstract_banner"])
     div = (f'<div class="banner" style="background-image: url(\'../images/'
-           f'abstracts/{slug}.jpg\'); background-position: center {focus};">'
-           f'</div>')
-    return div, (f'{credit} <a href="{COMMONS}{commons}">Public domain, via '
-                 f'Wikimedia Commons</a>.')
+           f'abstracts/{slug}.jpg\'); background-position: center '
+           f'{b["focus"]};"></div>')
+    return div, credit_html(b)
 
 
 def slug_for(name: str) -> str:
     return name.split()[-1].lower()
+
+
+def split_authors(byline: str) -> list:
+    """[(name, slug)] from a byline, using bios/<slug>.md links if present."""
+    authors = []
+    for part in re.split(r"\s+and\s+", byline.strip()):
+        m = LINK.fullmatch(part.strip())
+        if m:
+            name, target = m.groups()
+            slug = Path(target).stem if "bios/" in target else slug_for(name)
+        else:
+            name, slug = part.strip(), slug_for(part)
+        authors.append((name.strip(), slug))
+    return authors
 
 
 def parse_toc():
@@ -188,17 +169,20 @@ def parse_toc():
             affil = ""
         else:
             title = parts[0].rstrip(",")
-            byline, _, affil = parts[1].partition(", ")
-        authors = [(n.strip(), slug_for(n)) for n in byline.split(" and ")]
+            # the byline may run over several lines ("[Name](...),\nAffil")
+            byline, _, affil = " ".join(parts[1:]).partition(", ")
+            byline = byline.rstrip(",")
+        title = LINK.sub(r"\1", title)
+        authors = split_authors(byline)
         for name, s in authors:
             if s not in known:
-                raise SystemExit(f"toc.md author {name!r} not in authors.txt")
-        has_abstract = abstract_path(slug).exists()
+                raise SystemExit(f"toc.md author {name!r} ({s}) not in "
+                                 f"authors.txt")
         if slug != "intro" and slug not in [s for _, s in authors]:
             raise SystemExit(f"order.txt {slug!r} doesn't match toc.md "
                              f"entry {num}: {byline}")
         entries.append(dict(num=num, slug=slug, title=title, authors=authors,
-                            affil=affil, abstract=has_abstract))
+                            affil=affil.strip(), abstract=has_abstract(slug)))
     return entries
 
 
@@ -209,16 +193,16 @@ def page(title: str, body: str, root: str, kind: str, credit: str) -> str:
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{title}</title>
-<meta name="description" content="{SITE_TITLE}: an edited volume on recent justifications of state authority.">
+<meta name="description" content="{C["title"]}: {C["description"]}">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="{FONTS}">
+<link rel="stylesheet" href="{C["fonts"]}">
 <link rel="stylesheet" href="{root}style.css">
 </head>
 <body class="{kind}">
 <header class="masthead">
-<a class="book" href="{root}index.html">{SITE_TITLE}</a>
-<span class="sub">Edited by Gene Callahan &amp; Leye Komolafe</span>
+<a class="book" href="{root}index.html">{C["title"]}</a>
+<span class="sub">{C["edited_by"]}</span>
 </header>
 {body}
 <footer>
@@ -248,26 +232,21 @@ def build_index(entries) -> str:
 <div><span class="title">{title}</span>
 <span class="byline">{author_links(e["authors"], "")}{affil}</span></div>
 </li>""")
-    editors = "\n".join(f"""<a class="editor" href="bios/{s}.html">
-<img src="images/{s}.jpg" alt="{n}">
-<span class="name">{n}</span>
-<span class="role">{r}</span>
-</a>""" for s, n, r in [("callahan", "Gene Callahan", "New York University"),
-                         ("komolafe", "Leye Komolafe",
-                          "University of South Carolina")])
+    editors = "\n".join(f"""<a class="editor" href="bios/{ed["slug"]}.html">
+<img src="images/{ed["slug"]}.jpg" alt="{ed["name"]}">
+<span class="name">{ed["name"]}</span>
+<span class="role">{ed["affil"]}</span>
+</a>""" for ed in C["editors"])
+    hero = C["hero"]
     body = f"""<section class="hero">
 <div class="hero-text">
-<p class="kicker">An edited volume in political philosophy</p>
-<h1>{SITE_TITLE}</h1>
-<p class="lede">Is there a duty to obey the state? Fifteen scholars
-examine the most important modern attempts to justify state authority, from
-Bosanquet, Gentile, Schmitt and Heidegger to Oakeshott, Rawls, Habermas, Raz,
-Gaus and Finnis, along with challenges to the very question.</p>
+<p class="kicker">{C["kicker"]}</p>
+<h1>{C["title"]}</h1>
+<p class="lede">{C["lede"].strip()}</p>
 <p class="cta"><a href="#contents">Table of contents &darr;</a></p>
 </div>
-<figure class="hero-art"><img src="images/leviathan.jpg"
-alt="The frontispiece of Hobbes's Leviathan: a crowned giant, made of
-many people, rising over the land with sword and crozier"></figure>
+<figure class="hero-art"><img src="images/{hero["image"]}"
+alt="{hero["alt"].strip()}"></figure>
 </section>
 <section class="editors">
 <h2>The Editors</h2>
@@ -283,7 +262,7 @@ many people, rising over the land with sword and crozier"></figure>
 <p class="hint">Click on a chapter title to read its abstract, or a contributor's
 name to read their biography.</p>
 </main>"""
-    return page(SITE_TITLE, body, "", "home", CREDITS["leviathan.jpg"])
+    return page(C["title"], body, "", "home", credit_html(hero))
 
 
 def build_abstract(e, prev, nxt) -> str:
@@ -308,14 +287,15 @@ def build_abstract(e, prev, nxt) -> str:
 {chr(10).join(nav)}
 </main>"""
     plain = re.sub(r"\*", "", e["title"])
-    return page(f"{html.escape(plain)} · {SITE_TITLE}", body, "../",
+    return page(f"{html.escape(plain)} · {C['title']}", body, "../",
                 "abstract", credit)
 
 
 def build_bio(slug, name, affil, chapters) -> str:
     photo = f'<img class="portrait" src="../images/{slug}.jpg" ' \
         f'alt="{name}">' if (PHOTOS / f"{slug}.jpg").exists() else ""
-    role = '<p class="kicker">Co-editor</p>' if slug in EDITORS \
+    editors = [ed["slug"] for ed in C["editors"]]
+    role = '<p class="kicker">Co-editor</p>' if slug in editors \
         else '<p class="kicker">Contributor</p>'
     text = md_to_html(strip_rules((TOP / "bios" / f"{slug}.md")
                                   .read_text(encoding="utf-8")))
@@ -340,11 +320,13 @@ def build_bio(slug, name, affil, chapters) -> str:
 {chr(10).join(links)}
 </ul>
 </main>"""
-    return page(f"{html.escape(name)} · {SITE_TITLE}", body, "../", "bio",
-                CREDITS["good-city.jpg"])
+    return page(f"{html.escape(name)} · {C['title']}", body, "../", "bio",
+                credit_html(C["bio_banner"]))
 
 
 def main():
+    check_top()
+    C.update(load_config())
     entries = parse_toc()
     if OUT.exists():
         shutil.rmtree(OUT)

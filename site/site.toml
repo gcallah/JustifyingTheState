@@ -1,0 +1,126 @@
+# Site settings for this book, read by the shared site builder
+# (JustifyingTheState/bin/site.py).  Credits are HTML.  A credit with a
+# `commons` file name gets a 'Public domain, via Wikimedia Commons' link.
+
+title = "Justifying the State"
+edited_by = "Edited by Gene Callahan &amp; Leye Komolafe"
+description = "an edited volume on recent justifications of state authority."
+kicker = "An edited volume in political philosophy"
+lede = '''
+Is there a duty to obey the state? Fifteen scholars
+examine the most important modern attempts to justify state authority, from
+Bosanquet, Gentile, Schmitt and Heidegger to Oakeshott, Rawls, Habermas, Raz,
+Gaus and Finnis, along with challenges to the very question.'''
+fonts = "https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=EB+Garamond:ital,wght@0,400;0,500;1,400&display=swap"
+# publish intro.md as the introduction's abstract
+intro_abstract = true
+
+[[editors]]
+slug = "callahan"
+name = "Gene Callahan"
+affil = "New York University"
+
+[[editors]]
+slug = "komolafe"
+name = "Leye Komolafe"
+affil = "University of South Carolina"
+
+# front-page art (site/images/)
+[hero]
+image = "leviathan.jpg"
+alt = '''
+The frontispiece of Hobbes's Leviathan: a crowned giant, made of
+many people, rising over the land with sword and crozier'''
+credit = "Abraham Bosse, frontispiece to Hobbes's <em>Leviathan</em>, 1651. <a href=\"https://commons.wikimedia.org/wiki/File:Leviathan_frontispiece_cropped_British_Library.jpg\">British Library, public domain, via Wikimedia Commons</a>."
+
+# credit for the default abstract banner (the image is set in style.css)
+[abstract_banner]
+credit = "Ambrogio Lorenzetti, <em>Allegory of Good Government</em>, 1338&ndash;39, Palazzo Pubblico, Siena. <a href=\"https://commons.wikimedia.org/wiki/File:Ambrogio_Lorenzetti_-_Allegory_of_Good_Government_-_Google_Art_Project.jpg\">Public domain, via Wikimedia Commons</a>."
+
+# credit for the bio-page banner (the image is set in style.css)
+[bio_banner]
+credit = "Ambrogio Lorenzetti, <em>Effects of Good Government in the City</em>, 1338&ndash;39, Palazzo Pubblico, Siena. <a href=\"https://commons.wikimedia.org/wiki/File:Ambrogio_Lorenzetti_-_Effects_of_Good_Government_in_the_city_-_Google_Art_Project.jpg\">Public domain, via Wikimedia Commons</a>."
+
+# Per-chapter abstract banners: site/images/abstracts/<slug>.jpg, with the
+# vertical focal point of the crop.  A chapter not listed here uses the
+# default abstract banner.
+[banners.intro]
+focus = "40%"
+credit = "Jacques-Louis David, <em>The Death of Socrates</em>, 1787, Metropolitan Museum of Art, New York."
+commons = "Jacques-Louis_David_-_The_Death_of_Socrates_-_Google_Art_Project.jpg"
+
+[banners.callahan]
+focus = "35%"
+credit = "Ford Madox Brown, <em>Work</em>, 1863, Birmingham Museum and Art Gallery."
+commons = "Ford_Madox_Brown_-_Work_-_Google_Art_Project.jpg"
+
+[banners.pupo]
+focus = "35%"
+credit = "Vittore Carpaccio, <em>The Vision of St Augustine</em>, 1502, Scuola di San Giorgio degli Schiavoni, Venice."
+commons = "Vittore_Carpaccio_026.jpg"
+
+[banners.karakasis]
+focus = "75%"
+credit = "Peter Paul Rubens and Frans Snyders, <em>Prometheus Bound</em>, c. 1610&ndash;18, Philadelphia Museum of Art."
+commons = "Peter_Paul_Rubens,_Flemish_(active_Italy,_Antwerp,_and_England)_-_Prometheus_Bound_-_Google_Art_Project.jpg"
+
+[banners.green]
+focus = "50%"
+credit = "Leo von Klenze, <em>The Acropolis at Athens</em>, 1846, Neue Pinakothek, Munich."
+commons = "Akropolis_by_Leo_von_Klenze.jpg"
+
+[banners.coats]
+focus = "42%"
+credit = "Diego Vel&aacute;zquez, <em>The Surrender of Breda</em>, c. 1635, Museo del Prado, Madrid."
+commons = "Velazquez-The_Surrender_of_Breda.jpg"
+
+[banners.craig]
+focus = "55%"
+credit = "Gerard ter Borch, <em>The Ratification of the Treaty of M&uuml;nster</em>, 1648, National Gallery, London."
+commons = "Westfaelischer_Friede_in_Muenster_(Gerard_Terborch_1648).jpg"
+
+[banners.ferrell]
+focus = "42%"
+credit = "Gustave Dor&eacute;, <em>The Empyrean</em>, illustration to Dante&rsquo;s <em>Paradiso</em>, Canto 31, 1868."
+commons = "Paradiso_Canto_31_(no_caption).jpg"
+
+[banners.komolafe]
+focus = "50%"
+credit = "George Caleb Bingham, <em>The County Election</em>, 1851&ndash;52, Saint Louis Art Museum."
+commons = "George_Caleb_Bingham_-_The_County_Election_-_44-2001_-_Saint_Louis_Art_Museum.jpg"
+
+[banners.chimphambano]
+focus = "55%"
+credit = "Anicet-Charles-Gabriel Lemonnier, <em>In the Salon of Madame Geoffrin in 1755</em>, 1812, Ch&acirc;teau de Malmaison."
+commons = "Anicet-Charles-Gabriel_Lemonnier_-_In_the_Salon_of_Madame_Geoffrin_in_1755_-_WGA12652.jpg"
+
+[banners.dharamsi]
+focus = "45%"
+credit = "Luke Fildes, <em>The Doctor</em>, 1891, Tate, London."
+commons = "The_Doctor_Luke_Fildes_crop.jpg"
+
+[banners.vallier]
+focus = "50%"
+credit = "Pieter Bruegel the Elder, <em>Netherlandish Proverbs</em>, 1559, Gem&auml;ldegalerie, Berlin."
+commons = "Pieter_Brueghel_the_Elder_-_The_Dutch_Proverbs_-_Google_Art_Project.jpg"
+
+[banners.carroll]
+focus = "35%"
+credit = "Jean Leon Gerome Ferris, <em>The Mayflower Compact, 1620</em>, private collection; reproduction from the Library of Congress."
+commons = "The_Mayflower_Compact_1620_cph.3g07155.jpg"
+
+[banners.okwenna]
+focus = "46%"
+credit = "Rembrandt van Rijn, <em>The Night Watch</em>, 1642, Rijksmuseum, Amsterdam."
+commons = "The_Nightwatch_by_Rembrandt_-_Rijksmuseum.jpg"
+
+[banners.moschella]
+focus = "42%"
+credit = "Benozzo Gozzoli, <em>The Triumph of St Thomas Aquinas</em> (detail), c. 1470&ndash;75, Mus&eacute;e du Louvre, Paris."
+commons = "Benozzo_Gozzoli_005.jpg"
+
+[banners.klein]
+focus = "60%"
+credit = "Alexander Nasmyth, <em>Princes Street with the Commencement of the Building of the Royal Institution</em>, 1825, National Galleries of Scotland, Edinburgh."
+commons = "Alexander_Nasmyth_-_Princes_Street_with_the_Commencement_of_the_Building_of_the_Royal_Institution_-_Google_Art_Project.jpg"
+
