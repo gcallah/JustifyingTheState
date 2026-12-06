@@ -5,6 +5,7 @@
 title = "Justifying the State"
 edited_by = "Edited by Gene Callahan &amp; Leye Komolafe"
 description = "an edited volume on recent justifications of state authority."
+url = "https://gcallah.github.io/JustifyingTheState/"
 kicker = "An edited volume in political philosophy"
 lede = '''
 Is there a duty to obey the state? Fifteen scholars
@@ -32,6 +33,12 @@ alt = '''
 The frontispiece of Hobbes's Leviathan: a crowned giant, made of
 many people, rising over the land with sword and crozier'''
 credit = "Abraham Bosse, frontispiece to Hobbes's <em>Leviathan</em>, 1651. <a href=\"https://commons.wikimedia.org/wiki/File:Leviathan_frontispiece_cropped_British_Library.jpg\">British Library, public domain, via Wikimedia Commons</a>."
+
+# share card for links (Open Graph): site/images/og.jpg, 1200x630,
+# a crop of the hero engraving with the title
+[og]
+image = "og.jpg"
+alt = "Justifying the State, edited by Gene Callahan and Leye Komolafe, over the crowned giant of Hobbes's Leviathan frontispiece"
 
 # credit for the default abstract banner (the image is set in style.css)
 [abstract_banner]
