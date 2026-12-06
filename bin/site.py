@@ -249,7 +249,8 @@ def page(title: str, body: str, root: str, kind: str, credit: str,
 </header>
 {body}
 <footer>
-<p><a href="{root}index.html">Contents</a></p>
+<p><a href="{root}index.html">Contents</a>
+<a href="https://gcallah.github.io/">Gene Callahan</a></p>
 <p class="credit">{credit}</p>
 </footer>
 </body>
