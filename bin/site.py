@@ -205,14 +205,38 @@ def parse_toc():
     return entries
 
 
-def page(title: str, body: str, root: str, kind: str, credit: str) -> str:
+def social_tags(title: str, path: str) -> str:
+    """Open Graph and Twitter card tags, if site.toml gives the site's `url`
+    and an [og] image (in site/images/, ideally 1200x630)."""
+    if "url" not in C or "og" not in C:
+        return ""
+    base = C["url"].rstrip("/") + "/"
+    og = C["og"]
+    desc = html.escape(f'{C["title"]}: {C["description"]}')
+    url = base + ("" if path == "index.html" else path)
+    return f"""
+<meta property="og:type" content="{"website" if path == "index.html" else "article"}">
+<meta property="og:site_name" content="{html.escape(C["title"])}">
+<meta property="og:title" content="{title}">
+<meta property="og:description" content="{desc}">
+<meta property="og:url" content="{url}">
+<meta property="og:image" content="{base}images/{og["image"]}">
+<meta property="og:image:width" content="{og.get("width", 1200)}">
+<meta property="og:image:height" content="{og.get("height", 630)}">
+<meta property="og:image:alt" content="{html.escape(og["alt"].strip())}">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="{url}">"""
+
+
+def page(title: str, body: str, root: str, kind: str, credit: str,
+         path: str = "index.html") -> str:
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{title}</title>
-<meta name="description" content="{C["title"]}: {C["description"]}">
+<meta name="description" content="{C["title"]}: {C["description"]}">{social_tags(title, path)}
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="{C["fonts"]}">
@@ -311,7 +335,7 @@ def build_abstract(e, prev, nxt) -> str:
 </main>"""
     plain = re.sub(r"\*", "", e["title"])
     return page(f"{html.escape(plain)} · {C['title']}", body, "../",
-                "abstract", credit)
+                "abstract", credit, f"abstracts/{e['slug']}.html")
 
 
 def build_bio(slug, name, affil, chapters) -> str:
@@ -344,7 +368,7 @@ def build_bio(slug, name, affil, chapters) -> str:
 </ul>
 </main>"""
     return page(f"{html.escape(name)} · {C['title']}", body, "../", "bio",
-                credit_html(C["bio_banner"]))
+                credit_html(C["bio_banner"]), f"bios/{slug}.html")
 
 
 def main():
