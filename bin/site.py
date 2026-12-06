@@ -88,9 +88,12 @@ def paragraphs(text: str) -> list:
 
 
 def abstract_path(slug: str) -> Path:
-    """The introduction's abstract is intro.md at the top of the repo."""
-    return TOP / "intro.md" if slug == "intro" \
-        else TOP / "abstracts" / f"{slug}.md"
+    """abstracts/<slug>.md; the introduction's abstract may instead be
+    intro.md at the top of the repo."""
+    path = TOP / "abstracts" / f"{slug}.md"
+    if slug == "intro" and not path.exists():
+        return TOP / "intro.md"
+    return path
 
 
 def has_abstract(slug: str) -> bool:
@@ -102,10 +105,10 @@ def has_abstract(slug: str) -> bool:
 def abstract_body(slug: str) -> str:
     """The abstract without its header: paragraph 1 is the title and
     paragraph 2 the author block (which may hold an email address).
-    intro.md has a title but no author block."""
-    skip = 1 if slug == "intro" else 2
-    return "\n\n".join(paragraphs(abstract_path(slug)
-                                  .read_text(encoding="utf-8"))[skip:])
+    A top-level intro.md has a title but no author block."""
+    path = abstract_path(slug)
+    skip = 1 if path == TOP / "intro.md" else 2
+    return "\n\n".join(paragraphs(path.read_text(encoding="utf-8"))[skip:])
 
 
 def credit_html(c: dict) -> str:
