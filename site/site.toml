@@ -12,6 +12,8 @@ Is there a duty to obey the state? Fifteen scholars
 examine the most important modern attempts to justify state authority, from
 Bosanquet, Gentile, Schmitt and Heidegger to Oakeshott, Rawls, Habermas, Raz,
 Gaus and Finnis, along with challenges to the very question.'''
+# front-page line linking related sites (HTML)
+related = 'Companion volume: <a href="https://gcallah.github.io/QuestioningTheState/"><em>Questioning the State</em></a>'
 fonts = "https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=EB+Garamond:ital,wght@0,400;0,500;1,400&display=swap"
 # publish intro.md as the introduction's abstract
 intro_abstract = true

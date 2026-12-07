@@ -270,6 +270,12 @@ def author_links(authors, root: str, affils=()) -> str:
         for (n, s), a in zip(authors, affils))
 
 
+def related_html() -> str:
+    """The front page's optional 'related' line (site.toml `related`, HTML)."""
+    rel = C.get("related", "").strip()
+    return f'<p class="related">{rel}</p>\n' if rel else ""
+
+
 def build_index(entries) -> str:
     items = []
     for e in entries:
@@ -294,7 +300,7 @@ def build_index(entries) -> str:
 <p class="kicker">{C["kicker"]}</p>
 <h1>{C["title"]}</h1>
 <p class="lede">{C["lede"].strip()}</p>
-<p class="cta"><a href="#contents">Table of contents &darr;</a></p>
+{related_html()}<p class="cta"><a href="#contents">Table of contents &darr;</a></p>
 </div>
 <figure class="hero-art"><img src="images/{hero["image"]}"
 alt="{hero["alt"].strip()}"></figure>
