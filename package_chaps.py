@@ -1,0 +1,184 @@
+#!/usr/bin/env python3
+"""
+Put the chapters and consent forms into the submission folder the way
+Springer Nature / Palgrave ask (Manuscript Guidelines, "Final Check and
+Submission"):
+
+  * each chapter as a separate file in its original format, named with
+    the author's name and the chapter number:
+        chapters/garrard.docx -> submission/Garrard-Chap 6.docx
+        chapters/intro.docx   -> submission/Callahan-Komolafe-Chap 1.docx
+  * a PDF of the whole manuscript for reference:
+        submission/<BOOK_NAME>-Manuscript.pdf
+    made from one PDF per chapter (kept in chap_pdfs/ and only remade when
+    the chapter changes).  By default pandoc + xelatex makes them; with
+    PDF_MAKER=word, Microsoft Word does (Mac only), so they match the .docx
+    files exactly -- but Word may stop to ask for access to the folder, so
+    only use it when someone is at the computer.
+  * the signed consent-to-publish forms in a separate folder:
+        permissions/*.pdf -> submission/consent_forms/
+
+Chapter order comes from order.txt and author names from toc.md (parsed
+by the shared site builder, bin/site.py, next to this script).  Run from
+the top of a book repo, e.g. via `make all_chaps permissions`.
+
+Settings (environment): ORDER_FILE, CHAP_DIR, PERM_DIR, PDF_DIR, PUB_DIR,
+BOOK_NAME (default: the repo's folder name), PDF_MAKER (pandoc or word),
+PDF_FONT (pandoc's main font; default Times New Roman, which has Greek).
+"""
+import importlib.util
+import os
+import shutil
+import subprocess
+import sys
+import unicodedata
+from pathlib import Path
+
+TOP = Path.cwd()
+CHAP_DIR = Path(os.environ.get("CHAP_DIR", "chapters"))
+PERM_DIR = Path(os.environ.get("PERM_DIR", "permissions"))
+PDF_DIR = Path(os.environ.get("PDF_DIR", "chap_pdfs"))
+PUB_DIR = Path(os.environ.get("PUB_DIR", "submission"))
+BOOK_NAME = os.environ.get("BOOK_NAME", TOP.name)
+CONSENT_DIR = PUB_DIR / "consent_forms"
+PDF_MAKER = os.environ.get("PDF_MAKER", "pandoc")
+PDF_FONT = os.environ.get("PDF_FONT", "Times New Roman")
+
+
+def load_site():
+    """The shared site builder, for its toc.md parser."""
+    path = Path(__file__).resolve().parent / "bin" / "site.py"
+    spec = importlib.util.spec_from_file_location("book_site", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    mod.C.update(mod.load_config())      # parse_toc needs site/site.toml
+    return mod
+
+
+def ascii_fold(s: str) -> str:
+    """'Öztürk' -> 'Ozturk', for portable file names."""
+    return "".join(c for c in unicodedata.normalize("NFKD", s)
+                   if not unicodedata.combining(c))
+
+
+def surname(name: str, slug: str) -> str:
+    """The surname in a full name: the trailing words that spell the
+    author's slug ('Ben Van de Wall', 'vandewall' -> 'Van de Wall'),
+    or else the last word."""
+    words = ascii_fold(name).split()
+    for i in range(len(words)):
+        tail = words[i:]
+        if "".join(tail).lower().replace("-", "") == slug.replace("-", ""):
+            return " ".join(tail)
+    return words[-1]
+
+
+def chapter_name(entry) -> str:
+    """'Garrard-Chap 6', 'Callahan-Komolafe-Chap 1'."""
+    names = "-".join(surname(n, s) for n, s in entry["authors"])
+    return f"{names}-Chap {entry['num']}"
+
+
+def word_to_pdf(jobs):
+    """Convert [(docx, pdf)] with Microsoft Word, in one session.
+    Returns False if Word isn't available or fails."""
+    if sys.platform != "darwin" or not Path(
+            "/Applications/Microsoft Word.app").exists():
+        return False
+    # Word can take minutes over a long chapter: lift AppleScript's
+    # default two-minute limit on each command
+    lines = ['with timeout of 600 seconds',
+             'tell application "Microsoft Word"']
+    for docx, pdf in jobs:
+        src = str(docx.resolve()).replace('"', '\\"')
+        dst = str(pdf.resolve()).replace('"', '\\"')
+        lines += [
+            f'  set d to open file name (POSIX file "{src}" as text) '
+            f'with read only',
+            f'  save as d file name (POSIX file "{dst}" as text) '
+            f'file format format PDF',
+            '  close d saving no',
+        ]
+    lines += ["end tell", "end timeout"]
+    r = subprocess.run(["osascript", "-"], input="\n".join(lines),
+                       text=True, capture_output=True)
+    if r.returncode != 0:
+        print(f"Word could not make the PDFs: {r.stderr.strip()}",
+              file=sys.stderr)
+        return False
+    return all(pdf.exists() for _, pdf in jobs)
+
+
+def pandoc_to_pdf(jobs):
+    for docx, pdf in jobs:
+        subprocess.run(["pandoc", str(docx), "-o", str(pdf),
+                        "--pdf-engine=xelatex", "-V", f"mainfont={PDF_FONT}"],
+                       check=True)
+
+
+def make_pdfs(chapters):
+    """One PDF per chapter in PDF_DIR, remade only when out of date."""
+    PDF_DIR.mkdir(parents=True, exist_ok=True)
+    jobs = [(docx, PDF_DIR / f"{name}.pdf") for docx, name in chapters
+            if not (PDF_DIR / f"{name}.pdf").exists()
+            or (PDF_DIR / f"{name}.pdf").stat().st_mtime
+            < docx.stat().st_mtime]
+    if jobs:
+        print(f"Making {len(jobs)} chapter PDF(s) ...")
+        if PDF_MAKER != "word" or not word_to_pdf(jobs):
+            # Word may have managed some before failing
+            pandoc_to_pdf([(d, p) for d, p in jobs if not p.exists()
+                           or p.stat().st_mtime < d.stat().st_mtime])
+    return [PDF_DIR / f"{name}.pdf" for _, name in chapters]
+
+
+def merge_pdfs(pdfs, out):
+    try:
+        from pypdf import PdfWriter
+    except ImportError:
+        print("WARNING: pypdf not installed, so no manuscript PDF "
+              "(pip install pypdf)", file=sys.stderr)
+        return
+    writer = PdfWriter()
+    for pdf in pdfs:
+        writer.append(str(pdf))
+    with out.open("wb") as f:
+        writer.write(f)
+    print(f"Wrote {out}")
+
+
+def main():
+    site = load_site()
+    entries = site.parse_toc()
+    PUB_DIR.mkdir(parents=True, exist_ok=True)
+
+    chapters = []
+    for e in entries:
+        docx = CHAP_DIR / f"{e['slug']}.docx"
+        if not docx.exists():
+            print(f"WARNING: {docx} not found", file=sys.stderr)
+            continue
+        name = chapter_name(e)
+        # drop a copy left under the working name by an older build
+        (PUB_DIR / docx.name).unlink(missing_ok=True)
+        shutil.copy2(docx, PUB_DIR / f"{name}.docx")
+        print(f"{docx} -> {PUB_DIR / (name + '.docx')}")
+        chapters.append((docx, name))
+
+    merge_pdfs(make_pdfs(chapters), PUB_DIR / f"{BOOK_NAME}-Manuscript.pdf")
+
+
+def consent_forms():
+    """Copy the consent forms into their own folder."""
+    CONSENT_DIR.mkdir(parents=True, exist_ok=True)
+    for pdf in sorted(PERM_DIR.glob("*.pdf")):
+        (PUB_DIR / pdf.name).unlink(missing_ok=True)   # older builds
+        shutil.copy2(pdf, CONSENT_DIR / pdf.name)
+    print(f"Copied consent forms to {CONSENT_DIR}")
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["--consent"]:
+        consent_forms()
+    else:
+        main()

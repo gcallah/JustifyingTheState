@@ -16,7 +16,8 @@ export PROP_DIR = ./proposal
 export PUB_DIR = ./submission
 export STRUCT_DIR = ./structure
 export TMP_DIR = ./tmp
-export ARCH_NAME = JustifyingTheState
+# Palgrave: archive 'labeled with book title and author name'
+export ARCH_NAME = JustifyingTheState-Callahan-Komolafe
 export ARCH_DIR = ./archive
 export ARCH_FILE = $(ARCH_DIR)/$(ARCH_NAME).zip
 export ARCH_PROG = zip
@@ -30,6 +31,8 @@ prod: parts
 archive: $(ARCH_FILE)
 
 $(ARCH_FILE): FORCE
+	mkdir -p $(ARCH_DIR)
+	rm -f $(ARCH_FILE)
 	$(ARCH_PROG) -r $(ARCH_FILE) $(PUB_DIR)/*
 
 parts: abstracts addresses all_chaps bios keywords permissions toc
@@ -64,17 +67,14 @@ $(PUB_DIR)/bios.docx: $(TMP_DIR)/bios.md
 $(TMP_DIR)/bios.md: $(BIO_DIR)/*.md
 	cat $^ > $@
 
-CHAP_FILES := $(wildcard $(CHAP_DIR)/*.docx)
-
-$(PDF_DIR)/%.pdf: $(CHAP_DIR)/%.docx
-		pandoc $< -o $@ --pdf-engine=xelatex
-
-all_chaps: $(CHAP_FILES:$(CHAP_DIR)/%.docx=$(PDF_DIR)/%.pdf)
-	./add_chap_no.py
-	cp $(CHAP_DIR)/*.docx $(PUB_DIR)
+# Chapters go into the submission as '<Author>-Chap <n>.docx', with a
+# reference PDF of the whole manuscript; consent forms go in their own
+# folder (Palgrave Manuscript Guidelines).  See package_chaps.py.
+all_chaps: FORCE
+	BOOK_NAME=$(ARCH_NAME) ./package_chaps.py
 
 permissions: FORCE
-	cp $(PERM_DIR)/*.pdf $(PUB_DIR)
+	./package_chaps.py --consent
 
 toc: $(PUB_DIR)/toc.docx
 
