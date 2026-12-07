@@ -6,7 +6,8 @@ Reads the chapter order from order.txt (one author key per line) and the
 keywords from keywords/<key>.md, and writes lines of the form
     chap02_vandewall: keyword, keyword, ...
 to submission/keywords.txt.  A chapter with no keywords file is reported
-and skipped rather than aborting the build.
+and skipped rather than aborting the build, except for the chapters named
+in $KWORD_OPTIONAL (comma-separated; default "intro"), which need none.
 """
 import os
 import sys
@@ -15,6 +16,8 @@ from pathlib import Path
 ORDER_FILE = Path(os.environ.get("ORDER_FILE", "order.txt"))
 KWORD_DIR = Path(os.environ.get("KWORD_DIR", "keywords"))
 PUB_DIR = Path(os.environ.get("PUB_DIR", "submission"))
+OPTIONAL = {n.strip() for n in
+            os.environ.get("KWORD_OPTIONAL", "intro").split(",") if n.strip()}
 
 
 def read_order(order_file):
@@ -35,7 +38,8 @@ def main():
         for chap_no, name in enumerate(read_order(ORDER_FILE), start=1):
             kw_path = KWORD_DIR / f"{name}.md"
             if not kw_path.exists():
-                missing.append(name)
+                if name not in OPTIONAL:
+                    missing.append(name)
                 continue
             out.write(f"chap{chap_no:02d}_{name}: {read_keywords(kw_path)}\n")
     print(f"Wrote {out_path}")
