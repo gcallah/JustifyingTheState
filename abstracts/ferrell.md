@@ -5,7 +5,7 @@
 
 Jason Ferrell
 
-Few scholars have had as large an impact upon their field as John Rawls, and
+Few scholars have had as large an impact upon their field as [John Rawls](https://gcallah.github.io/TheIdeaOfJustice/TwentiethCentury/rawls.html), and
 fewer works have provoked as large a response as his *A Theory of Justice*.
 Among the contributions he made that solidified his place as a figure of note,
 none are more significant than the concept of the ‘Original Position’ which
