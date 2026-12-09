@@ -6,11 +6,11 @@ Submission"):
 
   * each chapter as a separate file in its original format, named with
     the author's name and the chapter number:
-        chapters/garrard.docx -> submission/Garrard-Chap 6.docx
-        chapters/intro.docx   -> submission/Callahan-Komolafe-Chap 1.docx
+        chapters/garrard.docx -> submission/chapters_word/Garrard-Chap 6.docx
+        chapters/intro.docx   -> submission/chapters_word/Callahan-Komolafe-Chap 1.docx
   * a PDF of each chapter, "as individual PDF files only" (no combined
     manuscript PDF):
-        chapters/garrard.docx -> submission/Garrard-Chap 6.pdf
+        chapters/garrard.docx -> submission/chapters_pdf/Garrard-Chap 6.pdf
     built in chap_pdfs/ and only remade when the chapter changes.  By default pandoc + xelatex makes them; with
     PDF_MAKER=word, Microsoft Word does (Mac only), so they match the .docx
     files exactly -- but Word may stop to ask for access to the folder, so
@@ -41,6 +41,8 @@ PDF_DIR = Path(os.environ.get("PDF_DIR", "chap_pdfs"))
 PUB_DIR = Path(os.environ.get("PUB_DIR", "submission"))
 BOOK_NAME = os.environ.get("BOOK_NAME", TOP.name)
 CONSENT_DIR = PUB_DIR / "consent_forms"
+WORD_OUT = PUB_DIR / "chapters_word"
+PDF_OUT = PUB_DIR / "chapters_pdf"
 PDF_MAKER = os.environ.get("PDF_MAKER", "pandoc")
 PDF_FONT = os.environ.get("PDF_FONT", "Times New Roman")
 
@@ -135,7 +137,8 @@ def make_pdfs(chapters):
 def main():
     site = load_site()
     entries = site.parse_toc()
-    PUB_DIR.mkdir(parents=True, exist_ok=True)
+    WORD_OUT.mkdir(parents=True, exist_ok=True)
+    PDF_OUT.mkdir(parents=True, exist_ok=True)
 
     chapters = []
     for e in entries:
@@ -144,15 +147,16 @@ def main():
             print(f"WARNING: {docx} not found", file=sys.stderr)
             continue
         name = chapter_name(e)
-        # drop a copy left under the working name by an older build
-        (PUB_DIR / docx.name).unlink(missing_ok=True)
-        shutil.copy2(docx, PUB_DIR / f"{name}.docx")
-        print(f"{docx} -> {PUB_DIR / (name + '.docx')}")
+        # drop copies left loose in PUB_DIR by older builds
+        for old in (docx.name, f"{name}.docx", f"{name}.pdf"):
+            (PUB_DIR / old).unlink(missing_ok=True)
+        shutil.copy2(docx, WORD_OUT / f"{name}.docx")
+        print(f"{docx} -> {WORD_OUT / (name + '.docx')}")
         chapters.append((docx, name))
 
     for pdf in make_pdfs(chapters):
-        shutil.copy2(pdf, PUB_DIR / pdf.name)
-    print(f"Copied {len(chapters)} chapter PDFs to {PUB_DIR}")
+        shutil.copy2(pdf, PDF_OUT / pdf.name)
+    print(f"Copied {len(chapters)} chapter PDFs to {PDF_OUT}")
     # Palgrave wants individual chapter PDFs only: drop the combined
     # manuscript PDF that older builds made
     (PUB_DIR / f"{BOOK_NAME}-Manuscript.pdf").unlink(missing_ok=True)
