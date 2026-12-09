@@ -8,10 +8,10 @@ Submission"):
     the author's name and the chapter number:
         chapters/garrard.docx -> submission/Garrard-Chap 6.docx
         chapters/intro.docx   -> submission/Callahan-Komolafe-Chap 1.docx
-  * a PDF of the whole manuscript for reference:
-        submission/<BOOK_NAME>-Manuscript.pdf
-    made from one PDF per chapter (kept in chap_pdfs/ and only remade when
-    the chapter changes).  By default pandoc + xelatex makes them; with
+  * a PDF of each chapter, "as individual PDF files only" (no combined
+    manuscript PDF):
+        chapters/garrard.docx -> submission/Garrard-Chap 6.pdf
+    built in chap_pdfs/ and only remade when the chapter changes.  By default pandoc + xelatex makes them; with
     PDF_MAKER=word, Microsoft Word does (Mac only), so they match the .docx
     files exactly -- but Word may stop to ask for access to the folder, so
     only use it when someone is at the computer.
@@ -132,21 +132,6 @@ def make_pdfs(chapters):
     return [PDF_DIR / f"{name}.pdf" for _, name in chapters]
 
 
-def merge_pdfs(pdfs, out):
-    try:
-        from pypdf import PdfWriter
-    except ImportError:
-        print("WARNING: pypdf not installed, so no manuscript PDF "
-              "(pip install pypdf)", file=sys.stderr)
-        return
-    writer = PdfWriter()
-    for pdf in pdfs:
-        writer.append(str(pdf))
-    with out.open("wb") as f:
-        writer.write(f)
-    print(f"Wrote {out}")
-
-
 def main():
     site = load_site()
     entries = site.parse_toc()
@@ -165,7 +150,12 @@ def main():
         print(f"{docx} -> {PUB_DIR / (name + '.docx')}")
         chapters.append((docx, name))
 
-    merge_pdfs(make_pdfs(chapters), PUB_DIR / f"{BOOK_NAME}-Manuscript.pdf")
+    for pdf in make_pdfs(chapters):
+        shutil.copy2(pdf, PUB_DIR / pdf.name)
+    print(f"Copied {len(chapters)} chapter PDFs to {PUB_DIR}")
+    # Palgrave wants individual chapter PDFs only: drop the combined
+    # manuscript PDF that older builds made
+    (PUB_DIR / f"{BOOK_NAME}-Manuscript.pdf").unlink(missing_ok=True)
 
 
 def consent_forms():
