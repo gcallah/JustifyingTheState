@@ -1,28 +1,29 @@
 #!/usr/bin/env python3
 """
-Put the chapters and consent forms into the submission folder the way
+Put the chapters and consent forms where the submission needs them, the way
 Springer Nature / Palgrave ask (Manuscript Guidelines, "Final Check and
 Submission"):
 
   * each chapter as a separate file in its original format, named with
     the author's name and the chapter number:
-        chapters/garrard.docx -> submission/chapters_word/Garrard-Chap 6.docx
-        chapters/intro.docx   -> submission/chapters_word/Callahan-Komolafe-Chap 1.docx
+        chapters/garrard.docx -> PUB_DIR/chapters_word/Garrard-Chap 6.docx
+        chapters/intro.docx   -> PUB_DIR/chapters_word/Callahan-Komolafe-Chap 1.docx
   * a PDF of each chapter, "as individual PDF files only" (no combined
     manuscript PDF):
-        chapters/garrard.docx -> submission/chapters_pdf/Garrard-Chap 6.pdf
-    built in chap_pdfs/ and only remade when the chapter changes.  By default pandoc + xelatex makes them; with
-    PDF_MAKER=word, Microsoft Word does (Mac only), so they match the .docx
+        chapters/garrard.docx -> PDF_OUT/Garrard-Chap 6.pdf
+    built in chap_pdfs/ and only remade when the chapter changes.  By
+    default pandoc + xelatex makes them; with PDF_MAKER=word, Microsoft Word does (Mac only), so they match the .docx
     files exactly -- but Word may stop to ask for access to the folder, so
     only use it when someone is at the computer.
   * the signed consent-to-publish forms in a separate folder:
-        permissions/*.pdf -> submission/consent_forms/
+        permissions/*.pdf -> PUB_DIR/consent_forms/
 
 Chapter order comes from order.txt and author names from toc.md (parsed
 by the shared site builder, bin/site.py, next to this script).  Run from
 the top of a book repo, e.g. via `make all_chaps permissions`.
 
 Settings (environment): ORDER_FILE, CHAP_DIR, PERM_DIR, PDF_DIR, PUB_DIR,
+PDF_OUT (where the chapter PDFs for upload go; default PUB_DIR/chapters_pdf),
 BOOK_NAME (default: the repo's folder name), PDF_MAKER (pandoc or word),
 PDF_FONT (pandoc's main font; default Times New Roman, which has Greek).
 """
@@ -42,7 +43,7 @@ PUB_DIR = Path(os.environ.get("PUB_DIR", "submission"))
 BOOK_NAME = os.environ.get("BOOK_NAME", TOP.name)
 CONSENT_DIR = PUB_DIR / "consent_forms"
 WORD_OUT = PUB_DIR / "chapters_word"
-PDF_OUT = PUB_DIR / "chapters_pdf"
+PDF_OUT = Path(os.environ.get("PDF_OUT", PUB_DIR / "chapters_pdf"))
 PDF_MAKER = os.environ.get("PDF_MAKER", "pandoc")
 PDF_FONT = os.environ.get("PDF_FONT", "Times New Roman")
 

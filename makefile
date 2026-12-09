@@ -13,12 +13,16 @@ export PDF_DIR = ./chap_pdfs
 export KWORD_DIR = ./keywords
 export PERM_DIR = ./permissions
 export PROP_DIR = ./proposal
-export PUB_DIR = ./submission
+# PUB_DIR stages what goes into the archive; SUBMIT_DIR holds what gets
+# uploaded: the archive and, separately, the chapter PDFs
+export PUB_DIR = ./package
+export SUBMIT_DIR = ./submission
+export PDF_OUT = $(SUBMIT_DIR)/chapters_pdf
 export STRUCT_DIR = ./structure
 export TMP_DIR = ./tmp
 # Palgrave: archive 'labeled with book title and author name'
 export ARCH_NAME = JustifyingTheState-Callahan-Komolafe
-export ARCH_DIR = ./archive
+export ARCH_DIR = $(SUBMIT_DIR)
 export ARCH_FILE = $(ARCH_DIR)/$(ARCH_NAME).zip
 export ARCH_PROG = zip
 export AUTHOR_FILE = authors.txt
@@ -26,34 +30,40 @@ export MISSING_PROG = ./missing.py
 
 FORCE:
 
+# output directory the build writes into:
+$(PUB_DIR):
+	mkdir -p $@
+
 prod: parts
 
 archive: $(ARCH_FILE)
 
 # exactly what goes into the archive, so a stray file in $(PUB_DIR) can't.
-# The chapter PDFs (chapters_pdf) are uploaded separately, not archived.
+# The chapter PDFs ($(PDF_OUT)) are uploaded separately, not archived.
 SUB_FILES = abstracts.docx addresses.docx bios.docx keywords.txt toc.docx \
             chapters_word consent_forms
-SEPARATE = chapters_pdf
+UPLOADS = $(ARCH_NAME).zip chapters_pdf
 
 $(ARCH_FILE): FORCE
 	mkdir -p $(ARCH_DIR)
 	rm -f $(ARCH_FILE)
-	$(ARCH_PROG) -r $(ARCH_FILE) $(addprefix $(PUB_DIR)/,$(SUB_FILES)) -x "*.DS_Store"
-	@for f in $(PUB_DIR)/*; do case " $(SUB_FILES) $(SEPARATE) " in *" $${f##*/} "*) ;; \
+	cd $(PUB_DIR) && $(ARCH_PROG) -r $(CURDIR)/$(ARCH_FILE) $(SUB_FILES) -x "*.DS_Store"
+	@for f in $(PUB_DIR)/*; do case " $(SUB_FILES) " in *" $${f##*/} "*) ;; \
 	    *) echo "NOT archived (not in SUB_FILES): $$f";; esac; done
+	@for f in $(SUBMIT_DIR)/*; do case " $(UPLOADS) " in *" $${f##*/} "*) ;; \
+	    *) echo "STRAY file in $(SUBMIT_DIR) (not for upload): $$f";; esac; done
 
 parts: abstracts addresses all_chaps bios keywords permissions toc
 
 keywords: FORCE
 	./add_keyword_info.py
 
-$(PUB_DIR)/toc.docx: toc.md
+$(PUB_DIR)/toc.docx: toc.md | $(PUB_DIR)
 	pandoc -o $@ -f markdown -t docx $^
 
 abstracts: $(PUB_DIR)/abstracts.docx
 
-$(PUB_DIR)/abstracts.docx: $(TMP_DIR)/abstracts.md
+$(PUB_DIR)/abstracts.docx: $(TMP_DIR)/abstracts.md | $(PUB_DIR)
 	pandoc -o $@ -f markdown -t docx $^
 
 $(TMP_DIR)/abstracts.md: $(ABS_DIR)/*.md
@@ -61,7 +71,7 @@ $(TMP_DIR)/abstracts.md: $(ABS_DIR)/*.md
 
 addresses: $(PUB_DIR)/addresses.docx
 
-$(PUB_DIR)/addresses.docx: $(TMP_DIR)/addresses.md
+$(PUB_DIR)/addresses.docx: $(TMP_DIR)/addresses.md | $(PUB_DIR)
 	pandoc -o $@ -f markdown -t docx $^
 
 $(TMP_DIR)/addresses.md: $(ADDR_DIR)/*.md
@@ -69,14 +79,14 @@ $(TMP_DIR)/addresses.md: $(ADDR_DIR)/*.md
 
 bios: $(PUB_DIR)/bios.docx
 
-$(PUB_DIR)/bios.docx: $(TMP_DIR)/bios.md
+$(PUB_DIR)/bios.docx: $(TMP_DIR)/bios.md | $(PUB_DIR)
 	pandoc -o $@ -f markdown -t docx $^
 
 $(TMP_DIR)/bios.md: $(BIO_DIR)/*.md
 	cat $^ > $@
 
-# Chapters go into submission/chapters_word as '<Author>-Chap <n>.docx', with a
-# PDF of each in submission/chapters_pdf; consent forms go in their own
+# Chapters go into $(PUB_DIR)/chapters_word as '<Author>-Chap <n>.docx', with a
+# PDF of each in $(PDF_OUT); consent forms go in their own
 # folder (Palgrave Manuscript Guidelines).  See package_chaps.py.
 all_chaps: FORCE
 	BOOK_NAME=$(ARCH_NAME) ./package_chaps.py
