@@ -134,11 +134,19 @@ def make_pdfs(chapters):
     return [PDF_DIR / f"{name}.pdf" for _, name in chapters]
 
 
+def fresh_dir(d: Path):
+    """An empty d: these folders hold only what this script puts there,
+    so a stray or out-of-date file can't ride along into the submission."""
+    if d.exists():
+        shutil.rmtree(d)
+    d.mkdir(parents=True)
+
+
 def main():
     site = load_site()
     entries = site.parse_toc()
-    WORD_OUT.mkdir(parents=True, exist_ok=True)
-    PDF_OUT.mkdir(parents=True, exist_ok=True)
+    fresh_dir(WORD_OUT)
+    fresh_dir(PDF_OUT)
 
     chapters = []
     for e in entries:
@@ -164,7 +172,7 @@ def main():
 
 def consent_forms():
     """Copy the consent forms into their own folder."""
-    CONSENT_DIR.mkdir(parents=True, exist_ok=True)
+    fresh_dir(CONSENT_DIR)
     for pdf in sorted(PERM_DIR.glob("*.pdf")):
         (PUB_DIR / pdf.name).unlink(missing_ok=True)   # older builds
         shutil.copy2(pdf, CONSENT_DIR / pdf.name)
