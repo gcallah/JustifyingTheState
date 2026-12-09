@@ -85,7 +85,7 @@ $(PUB_DIR)/bios.docx: $(TMP_DIR)/bios.md | $(PUB_DIR)
 $(TMP_DIR)/bios.md: $(BIO_DIR)/*.md
 	cat $^ > $@
 
-# Chapters go into $(PUB_DIR)/chapters_word as '<Author>-Chap <n>.docx', with a
+# Chapters go into $(PUB_DIR)/chapters_word as '<Author><nn>.docx' (Garrard06), with a
 # PDF of each in $(PDF_OUT); consent forms go in their own
 # folder (Palgrave Manuscript Guidelines).  See package_chaps.py.
 all_chaps: FORCE

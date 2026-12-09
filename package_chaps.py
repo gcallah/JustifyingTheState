@@ -6,11 +6,11 @@ Submission"):
 
   * each chapter as a separate file in its original format, named with
     the author's name and the chapter number:
-        chapters/garrard.docx -> PUB_DIR/chapters_word/Garrard-Chap 6.docx
-        chapters/intro.docx   -> PUB_DIR/chapters_word/Callahan-Komolafe-Chap 1.docx
+        chapters/garrard.docx -> PUB_DIR/chapters_word/Garrard06.docx
+        chapters/intro.docx   -> PUB_DIR/chapters_word/Callahan-Komolafe01.docx
   * a PDF of each chapter, "as individual PDF files only" (no combined
     manuscript PDF):
-        chapters/garrard.docx -> PDF_OUT/Garrard-Chap 6.pdf
+        chapters/garrard.docx -> PDF_OUT/Garrard06.pdf
     built in chap_pdfs/ and only remade when the chapter changes.  By
     default pandoc + xelatex makes them; with PDF_MAKER=word, Microsoft Word does (Mac only), so they match the .docx
     files exactly -- but Word may stop to ask for access to the folder, so
@@ -77,9 +77,11 @@ def surname(name: str, slug: str) -> str:
 
 
 def chapter_name(entry) -> str:
-    """'Garrard-Chap 6', 'Callahan-Komolafe-Chap 1'."""
-    names = "-".join(surname(n, s) for n, s in entry["authors"])
-    return f"{names}-Chap {entry['num']}"
+    """'Garrard06', 'Callahan-Komolafe01', 'VandeWall02': no spaces, and a
+    two-digit chapter number so the files sort properly in `ls`."""
+    names = "-".join(surname(n, s).replace(" ", "")
+                     for n, s in entry["authors"])
+    return f"{names}{int(entry['num']):02d}"
 
 
 def word_to_pdf(jobs):
@@ -122,6 +124,11 @@ def pandoc_to_pdf(jobs):
 def make_pdfs(chapters):
     """One PDF per chapter in PDF_DIR, remade only when out of date."""
     PDF_DIR.mkdir(parents=True, exist_ok=True)
+    # drop PDFs of chapters since renamed or removed
+    wanted = {f"{name}.pdf" for _, name in chapters}
+    for old in PDF_DIR.glob("*.pdf"):
+        if old.name not in wanted:
+            old.unlink()
     jobs = [(docx, PDF_DIR / f"{name}.pdf") for docx, name in chapters
             if not (PDF_DIR / f"{name}.pdf").exists()
             or (PDF_DIR / f"{name}.pdf").stat().st_mtime
