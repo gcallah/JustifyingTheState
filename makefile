@@ -30,15 +30,17 @@ prod: parts
 
 archive: $(ARCH_FILE)
 
-# exactly what goes into the archive, so a stray file in $(PUB_DIR) can't:
+# exactly what goes into the archive, so a stray file in $(PUB_DIR) can't.
+# The chapter PDFs (chapters_pdf) are uploaded separately, not archived.
 SUB_FILES = abstracts.docx addresses.docx bios.docx keywords.txt toc.docx \
-            chapters_word chapters_pdf consent_forms
+            chapters_word consent_forms
+SEPARATE = chapters_pdf
 
 $(ARCH_FILE): FORCE
 	mkdir -p $(ARCH_DIR)
 	rm -f $(ARCH_FILE)
 	$(ARCH_PROG) -r $(ARCH_FILE) $(addprefix $(PUB_DIR)/,$(SUB_FILES)) -x "*.DS_Store"
-	@for f in $(PUB_DIR)/*; do case " $(SUB_FILES) " in *" $${f##*/} "*) ;; \
+	@for f in $(PUB_DIR)/*; do case " $(SUB_FILES) $(SEPARATE) " in *" $${f##*/} "*) ;; \
 	    *) echo "NOT archived (not in SUB_FILES): $$f";; esac; done
 
 parts: abstracts addresses all_chaps bios keywords permissions toc
