@@ -135,3 +135,8 @@ $(PROP_DIR)/palgrave.docx: $(PROP_DIR)/palgrave.md
 # GitHub Pages site (TOC, abstracts and bios only) is built into docs/:
 site: FORCE
 	./bin/site.py
+
+# rebuild the site, then commit and push it (common.mk's `github`)
+# so GitHub Pages serves it:
+publish: site
+	$(MAKE) github
