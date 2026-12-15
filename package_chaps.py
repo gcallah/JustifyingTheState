@@ -212,7 +212,11 @@ def book_pdf():
     for (e, _, _), pdf in zip(found, pdfs):
         title = e["title"].replace("*", "")
         who = " and ".join(n for n, _ in e["authors"])
-        writer.append(str(pdf), outline_item=f"{e['num']}. {title} ({who})")
+        # import_outline=False: each chapter PDF's own section bookmarks
+        # use the same internal link names, so once joined they would
+        # point into the wrong chapter
+        writer.append(str(pdf), outline_item=f"{e['num']}. {title} ({who})",
+                      import_outline=False)
     writer.page_mode = "/UseOutlines"
     with BOOK_PDF.open("wb") as f:
         writer.write(f)
