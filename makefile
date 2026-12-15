@@ -94,6 +94,14 @@ all_chaps: FORCE
 permissions: FORCE
 	./package_chaps.py --consent
 
+# The whole book as one PDF ($(BOOK_PDF)), chapters in order.txt order with a
+# bookmark for each -- for reading and review; Palgrave wants only the
+# individual chapter PDFs, so it stays out of the submission.
+export BOOK_PDF = ./$(ARCH_NAME).pdf
+
+book_pdf: FORCE
+	BOOK_NAME=$(ARCH_NAME) ./package_chaps.py --book
+
 toc: $(PUB_DIR)/toc.docx
 
 # Targets to check for missing files:

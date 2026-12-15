@@ -18,6 +18,10 @@ Submission"):
   * the signed consent-to-publish forms in a separate folder:
         permissions/*.pdf -> PUB_DIR/consent_forms/
 
+With --book, it instead joins the chapter PDFs, in order, into one PDF of
+the whole book (BOOK_PDF, default <BOOK_NAME>.pdf) with a bookmark for each
+chapter.  That's for reading and review, not for the submission.
+
 Chapter order comes from order.txt and author names from toc.md (parsed
 by the shared site builder, bin/site.py, next to this script).  Run from
 the top of a book repo, e.g. via `make all_chaps permissions`.
@@ -25,7 +29,8 @@ the top of a book repo, e.g. via `make all_chaps permissions`.
 Settings (environment): ORDER_FILE, CHAP_DIR, PERM_DIR, PDF_DIR, PUB_DIR,
 PDF_OUT (where the chapter PDFs for upload go; default PUB_DIR/chapters_pdf),
 BOOK_NAME (default: the repo's folder name), PDF_MAKER (pandoc or word),
-PDF_FONT (pandoc's main font; default Times New Roman, which has Greek).
+PDF_FONT (pandoc's main font; default Times New Roman, which has Greek),
+BOOK_PDF (where --book writes the whole-book PDF).
 """
 import importlib.util
 import os
@@ -46,6 +51,7 @@ WORD_OUT = PUB_DIR / "chapters_word"
 PDF_OUT = Path(os.environ.get("PDF_OUT", PUB_DIR / "chapters_pdf"))
 PDF_MAKER = os.environ.get("PDF_MAKER", "pandoc")
 PDF_FONT = os.environ.get("PDF_FONT", "Times New Roman")
+BOOK_PDF = Path(os.environ.get("BOOK_PDF", f"{BOOK_NAME}.pdf"))
 
 
 def load_site():
@@ -150,6 +156,18 @@ def fresh_dir(d: Path):
     d.mkdir(parents=True)
 
 
+def chapter_files(entries):
+    """[(entry, docx, name)] for each toc.md entry whose .docx exists."""
+    found = []
+    for e in entries:
+        docx = CHAP_DIR / f"{e['slug']}.docx"
+        if not docx.exists():
+            print(f"WARNING: {docx} not found", file=sys.stderr)
+            continue
+        found.append((e, docx, chapter_name(e)))
+    return found
+
+
 def main():
     site = load_site()
     entries = site.parse_toc()
@@ -157,12 +175,7 @@ def main():
     fresh_dir(PDF_OUT)
 
     chapters = []
-    for e in entries:
-        docx = CHAP_DIR / f"{e['slug']}.docx"
-        if not docx.exists():
-            print(f"WARNING: {docx} not found", file=sys.stderr)
-            continue
-        name = chapter_name(e)
+    for e, docx, name in chapter_files(entries):
         # drop copies left loose in PUB_DIR by older builds
         for old in (docx.name, f"{name}.docx", f"{name}.pdf"):
             (PUB_DIR / old).unlink(missing_ok=True)
@@ -187,8 +200,29 @@ def consent_forms():
     print(f"Copied consent forms to {CONSENT_DIR}")
 
 
+def book_pdf():
+    """Join the chapter PDFs, in book order, into one PDF with a
+    bookmark per chapter."""
+    from pypdf import PdfWriter
+
+    site = load_site()
+    found = chapter_files(site.parse_toc())
+    pdfs = make_pdfs([(docx, name) for _, docx, name in found])
+    writer = PdfWriter()
+    for (e, _, _), pdf in zip(found, pdfs):
+        title = e["title"].replace("*", "")
+        who = " and ".join(n for n, _ in e["authors"])
+        writer.append(str(pdf), outline_item=f"{e['num']}. {title} ({who})")
+    writer.page_mode = "/UseOutlines"
+    with BOOK_PDF.open("wb") as f:
+        writer.write(f)
+    print(f"Joined {len(pdfs)} chapter PDFs into {BOOK_PDF}")
+
+
 if __name__ == "__main__":
     if sys.argv[1:] == ["--consent"]:
         consent_forms()
+    elif sys.argv[1:] == ["--book"]:
+        book_pdf()
     else:
         main()
