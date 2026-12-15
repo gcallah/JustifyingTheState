@@ -18,9 +18,9 @@ Submission"):
   * the signed consent-to-publish forms in a separate folder:
         permissions/*.pdf -> PUB_DIR/consent_forms/
 
-With --book, it instead joins the chapter PDFs, in order, into one PDF of
-the whole book (BOOK_PDF, default <BOOK_NAME>.pdf) with a bookmark for each
-chapter.  That's for reading and review, not for the submission.
+With --book, it instead has pandoc make one PDF of the whole book
+(BOOK_PDF, default <BOOK_NAME>.pdf) from the chapter .docx files, in order,
+with a table of contents and a bookmark for each chapter.  That's for reading and review, not for the submission.
 
 Chapter order comes from order.txt and author names from toc.md (parsed
 by the shared site builder, bin/site.py, next to this script).  Run from
@@ -33,6 +33,7 @@ PDF_FONT (pandoc's main font; default Times New Roman, which has Greek),
 BOOK_PDF (where --book writes the whole-book PDF).
 """
 import importlib.util
+import json
 import os
 import shutil
 import subprocess
@@ -200,27 +201,79 @@ def consent_forms():
     print(f"Copied consent forms to {CONSENT_DIR}")
 
 
-def book_pdf():
-    """Join the chapter PDFs, in book order, into one PDF with a
-    bookmark per chapter."""
-    from pypdf import PdfWriter
+def pandoc_json(args, text=None):
+    """Run pandoc with JSON output and return the parsed document."""
+    r = subprocess.run(["pandoc", *args, "-t", "json"], input=text,
+                       capture_output=True, text=True, check=True)
+    return json.loads(r.stdout)
 
+
+def plain(inlines) -> str:
+    """The text of a list of pandoc JSON inlines, lower-cased letters and
+    digits only, for comparing headings."""
+    out = []
+    def walk(x):
+        if isinstance(x, dict):
+            if x.get("t") == "Str":
+                out.append(x["c"])
+            else:
+                walk(x.get("c"))
+        elif isinstance(x, list):
+            for y in x:
+                walk(y)
+    walk(inlines)
+    return "".join(c for c in "".join(out).lower() if c.isalnum())
+
+
+def fit_chapter(blocks, title_inlines):
+    """Put a chapter's own headings under the book's chapter heading: drop
+    any heading that just repeats the chapter title, and push the rest
+    down a level, so none of them starts a new chapter."""
+    title = plain(title_inlines)
+    kept = []
+    for b in blocks:
+        if b.get("t") == "Header":
+            level, attr, inl = b["c"]
+            if plain(inl) == title:
+                continue
+            b = dict(b, c=[min(level + 1, 6), attr, inl])
+        kept.append(b)
+    return kept
+
+
+def book_pdf():
+    """The whole book as one PDF, made by pandoc: each chapter is read
+    into pandoc's JSON form (so footnotes and images stay with their own
+    chapter), given a chapter heading with its title and authors, and the
+    lot is typeset in one xelatex run, with a table of contents."""
     site = load_site()
     found = chapter_files(site.parse_toc())
-    pdfs = make_pdfs([(docx, name) for _, docx, name in found])
-    writer = PdfWriter()
-    for (e, _, _), pdf in zip(found, pdfs):
-        title = e["title"].replace("*", "")
+    media = Path(os.environ.get("TMP_DIR", "tmp")) / "book_media"
+    shutil.rmtree(media, ignore_errors=True)
+    book = None
+    for e, docx, _ in found:
         who = " and ".join(n for n, _ in e["authors"])
-        # import_outline=False: each chapter PDF's own section bookmarks
-        # use the same internal link names, so once joined they would
-        # point into the wrong chapter
-        writer.append(str(pdf), outline_item=f"{e['num']}. {title} ({who})",
-                      import_outline=False)
-    writer.page_mode = "/UseOutlines"
-    with BOOK_PDF.open("wb") as f:
-        writer.write(f)
-    print(f"Joined {len(pdfs)} chapter PDFs into {BOOK_PDF}")
+        head = pandoc_json(["-f", "markdown"],
+                           f"# {e['title']}\n\n*{who}*\n")
+        chap = pandoc_json([str(docx), "--extract-media",
+                            str((media / e["slug"]).resolve())])
+        if book is None:
+            book = dict(chap, meta={}, blocks=[])
+        book["blocks"] += head["blocks"] + fit_chapter(
+            chap["blocks"], head["blocks"][0]["c"][2])
+        print(f"Added {docx}")
+    # toc.md starts "# <title>", then "Edited by ..."
+    top = [l.strip() for l in (TOP / "toc.md").read_text(
+        encoding="utf-8").splitlines() if l.strip()]
+    title, editors = top[0].lstrip("# "), top[1]
+    subprocess.run(["pandoc", "-f", "json", "-o", str(BOOK_PDF),
+                    "--pdf-engine=xelatex", "--toc", "--toc-depth=1",
+                    "--top-level-division=chapter",
+                    "-V", "documentclass=book", "-V", "classoption=oneside",
+                    "-V", f"mainfont={PDF_FONT}",
+                    "-M", f"title={title}", "-M", f"author={editors}"],
+                   input=json.dumps(book), text=True, check=True)
+    print(f"Made {BOOK_PDF} from {len(found)} chapters")
 
 
 if __name__ == "__main__":
